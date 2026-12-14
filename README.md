@@ -1,241 +1,158 @@
-# 🖥️ Sistemas Operativos - UNQ
+# Simulador de Sistema Operativo
 
-Repositorio de trabajos prácticos de la materia **Sistemas Operativos** de la **Universidad Nacional de Quilmes (UNQ)**.
+Simulador educativo de un sistema operativo escrito en Python, construido de forma incremental a lo largo de la materia **Sistemas Operativos** de la **Universidad Nacional de Quilmes (UNQ)**.
 
-Este proyecto consiste en la construcción incremental de un **simulador de sistema operativo**, desarrollando los principales mecanismos de gestión de procesos, CPU y memoria.
-
----
-
-## 🚀 Objetivo del proyecto
-
-El objetivo principal fue **comprender cómo funciona internamente un sistema operativo**, llevando conceptos teóricos a implementaciones concretas mediante:
-
-* Gestión de procesos
-* Planificación de CPU
-* Administración de memoria
-* Memoria virtual (paginación bajo demanda y reemplazo de páginas)
-
-Todo esto construido sobre un **emulador base de hardware y SO**, evolucionado progresivamente en cada trabajo práctico.
+Cada trabajo práctico parte del anterior y agrega una pieza del SO: interrupciones, multiprogramación, planificación de CPU, paginación y, por último, paginación bajo demanda con reemplazo de páginas.
 
 ---
 
-## 🧠 Conceptos clave aprendidos
+## Cómo ejecutarlo
 
-### ⚙️ Sistemas Operativos
+Requiere **Python 3.8+**.
 
-* Abstracción del hardware
-* Gestión de recursos (CPU, memoria, I/O)
-* System Calls
-* Estructura del sistema operativo
+```bash
+git clone https://github.com/Matias-fl/SistemasOperativos.git
+cd SistemasOperativos
+pip install -r requirements.txt
 
----
+# Correr la última versión del simulador
+cd 06-paginacion-bajo-demanda
+python main.py
 
-### 🧵 Procesos y Concurrencia
+# Correr los tests
+python -m pytest
+```
 
-* Procesos y estados
-* PCB (Process Control Block)
-* Multiprogramación
-* Manejo de interrupciones (IRQ)
-
----
-
-### 📊 Planificación de CPU
-
-* Algoritmos de scheduling:
-
-  * FIFO
-  * Round Robin
-  * Preemptive y Non-Preemptive 
-* Métricas:
-
-  * Uso de CPU
-  * Tiempo de respuesta
-  * TurnAround
+Cada carpeta es una versión completa y ejecutable del simulador: se puede entrar a cualquiera y correr su `main.py` para ver cómo funcionaba el SO en esa etapa.
 
 ---
 
-### 🧮 Administración de Memoria
-
-* Particionamiento fijo y variable
-* Uso eficiente de memoria física
-* Introducción a paginación
-
----
-
-### 💿 Memoria Virtual
-
-* Paginación
-* **Paginación bajo demanda**
-* **Algoritmos de reemplazo de páginas** (FIFO, LRU, Óptimo)
-* Manejo de fallos de página (page faults)
-* Bases del problema de thrashing
-
----
-
-## 🛠️ Trabajo práctico (enfoque aplicado)
-
-El proyecto se desarrolló de forma incremental:
-
-### 🧪 TP1 - Introducción al sistema
-
-* Análisis del emulador base
-* CPU, memoria e interrupciones
-* Funcionamiento del kernel
-
----
-
-### 📦 TP2 - Sistemas Batch
-
-* Ejecución de procesos por lote
-* Modelo secuencial
-
----
-
-### 🔄 TP3 - Procesos y PCB
-
-* Estructuras de procesos
-* Manejo de IRQ
-* Multiprogramación
-
----
-
-### ⏱️ TP4 - Planificación de CPU
-
-* Implementación de algoritmos de scheduling
-* Simulación de asignación de CPU
-
----
-
-### 🧮 TP5 - Administración de memoria
-
-* Manejo de memoria física
-* Esquemas de particionamiento
-
----
-
-### 💿 TP6 - Memoria virtual
-
-* Implementación de **paginación**
-* **Paginación bajo demanda**
-* Manejo de **page faults**
-* Implementación de **algoritmos de reemplazo de páginas**
-
----
-
-## 🧩 Tecnologías utilizadas
-
-* 🐍 Python (simulación del sistema operativo)
-* 🖥️ Emulador de hardware educativo
-* 🐧 Conceptos basados en sistemas tipo Unix/Linux
-
----
-
-## 📚 Relación con la teoría
-
-Este proyecto implementa en la práctica los contenidos centrales de la materia:
-
-* Gestión y planificación de procesos
-* Administración de memoria
-* Memoria virtual (incluyendo demanda y reemplazo)
-
-Cada componente desarrollado refleja directamente los conceptos teóricos trabajados en clase.
-
----
-
-## 🎯 Resultados y aprendizaje
-
-Este trabajo permitió:
-
-* Entender cómo interactúan los componentes internos de un SO
-* Implementar mecanismos reales de:
-
-  * Planificación de CPU
-  * Multiprogramación
-  * Memoria virtual
-* Modelar problemas complejos como:
-  * Page faults
-  * Reemplazo de páginas
-
----
-
-## 📖 Estructura del repositorio
+## Estructura del repositorio
 
 ```
 SistemasOperativos/
-├── TP1/          # Introducción al emulador
-├── TP2/          # Sistemas Batch
-├── TP3/          # Procesos y PCB
-├── TP4/          # Planificación de CPU
-├── TP5/          # Administración de memoria
-├── TP6/          # Memoria virtual
-└── README.md     # Este archivo
+├── 01-simulador-basico/          # Programa, CPU, memoria y ejecución por lotes
+├── 02-clock-e-interrupciones/    # Clock, vector de interrupciones, #KILL
+├── 03-multiprogramacion/         # MMU, dispositivos de I/O, PCB, ready queue
+├── 04-planificacion-cpu/         # Schedulers, aging y diagrama de Gantt
+├── 05-paginacion/                # Memory Manager, File System, tablas de páginas
+├── 06-paginacion-bajo-demanda/   # Page faults y selección de víctima
+├── requirements.txt
+└── README.md
+```
+
+Dentro de cada etapa:
+
+| Archivo | Contenido |
+|---------|-----------|
+| `hardware.py` | Hardware emulado: CPU, memoria, MMU, clock, timer, dispositivos de I/O y vector de interrupciones |
+| `so.py` | El sistema operativo: kernel, handlers de interrupciones, PCB, schedulers, loader, dispatcher, memory manager |
+| `main.py` | Arranca el hardware, bootea el kernel y ejecuta los programas de ejemplo |
+| `log.py` | Configuración del logger |
+| `README.md` | Consigna de la práctica |
+| `enunciado.pdf` | Diapositivas del enunciado |
+| `test_so.py` | Tests automáticos (solo en la etapa 06) |
+
+---
+
+## Recorrido por etapas
+
+### 01 · Simulador básico
+Modelado de un **programa** como lista de instrucciones (`CPU`, `IO`, `EXIT`), una **CPU** que hace fetch/execute y una **memoria** de celdas. El SO carga un programa en memoria y lo ejecuta; se agregó la ejecución de un **lote (batch)** de programas en orden.
+
+### 02 · Clock e interrupciones
+El hardware pasa a tener un **clock** que envía ticks de forma continua y un **vector de interrupciones** donde el SO registra sus handlers. Se implementó el handler de **`#KILL`** para que la máquina se apague recién cuando termina el último programa del lote.
+
+### 03 · Multiprogramación
+La CPU accede a memoria a través de una **MMU** (direcciones lógicas → físicas) y aparecen los **dispositivos de I/O** con su controlador y cola de espera. Se implementaron **Loader, Dispatcher, PCB, tabla de PCBs y ready queue**, y las interrupciones **`#NEW`, `#IO_IN`, `#IO_OUT` y `#KILL`**, de modo que varios procesos conviven en memoria y la CPU no queda ociosa mientras uno espera I/O.
+
+### 04 · Planificación de CPU
+Componente **Scheduler** intercambiable "en frío", con cuatro algoritmos:
+
+| Algoritmo | Expropiativo | Detalle |
+|-----------|:---:|---------|
+| FCFS | No | Orden de llegada |
+| Round Robin | Sí | Quantum configurable mediante el timer (`#TIMEOUT`) |
+| Prioridad | No | Con aging |
+| Prioridad | Sí | Con aging; expropia al llegar un proceso más prioritario |
+
+Además, con la interrupción **`#STAT`** se registra qué proceso corre en cada tick y se imprime el **diagrama de Gantt** al finalizar.
+
+### 05 · Paginación
+Un **Memory Manager** administra los frames libres, un **File System** guarda los programas por ruta y el **Loader** carga todas las páginas del programa en frames. El **Dispatcher** carga la tabla de páginas del proceso en la MMU en cada cambio de contexto, y `#KILL` libera los frames al terminar.
+
+### 06 · Paginación bajo demanda
+El Loader ya no carga nada: crea la tabla de páginas vacía. Cuando la MMU encuentra una página no residente lanza **`#PAGE_FAULT`**, y el handler busca un frame libre, copia la página desde el File System y actualiza la tabla. Si no hay frames libres, el Memory Manager elige una **víctima con algoritmo FIFO**. Si la página desalojada fue modificada (bit *dirty*), primero se guarda en un área de **swap** dentro del File System, y se recupera de ahí en el próximo page fault.
+
+En esta etapa el `Kernel` recibe por parámetro el scheduler, el tamaño de frame y el algoritmo de selección de víctima, y se agregaron **tests con pytest** (`test_so.py`) para la planificación, el aging y el swap.
+
+---
+
+## Arquitectura
+
+```mermaid
+flowchart LR
+    subgraph HW[Hardware]
+        Clock --> Timer --> CPU
+        Clock --> IO[I/O Device]
+        CPU --> MMU --> Mem[Memoria]
+        IV[Interrupt Vector]
+    end
+    subgraph SO[Sistema Operativo]
+        H[Interrupt Handlers]
+        H --> Sch[Scheduler]
+        H --> Disp[Dispatcher]
+        H --> Load[Loader]
+        H --> MM[Memory Manager]
+        H --> PCBT[PCB Table]
+        H --> IOC[I/O Controller]
+        Load --> FS[File System]
+    end
+    CPU -- "#KILL #IO_IN" --> IV
+    MMU -- "#PAGE_FAULT" --> IV
+    Timer -- "#TIMEOUT" --> IV
+    IO -- "#IO_OUT" --> IV
+    IV --> H
 ```
 
 ---
 
-## 🔍 Algoritmos implementados
+## Ejemplo de ejecución
 
-### Planificación de CPU
+Con los tres programas de `main.py` y el scheduler FCFS, el diagrama de Gantt resultante (resumido) es:
 
-| Algoritmo | Descripción | Ventajas | Desventajas |
-|-----------|-------------|----------|------------|
-| **FIFO** | First In First Out | Simple | Efecto convoy |
-| **Round Robin** | Quantum de tiempo | Equitativo | Overhead de context switch |
-| **SJF** | Shortest Job First | Minimiza tiempo medio | Inanición |
+```
+tick   0         1         2
+       01234567890123456789012345
+P1     ---www..........----www---
+P2     ...--------
+P3     ...........-----www.--
 
-### Reemplazo de páginas
+- Running   . Ready   w Waiting
+```
 
-| Algoritmo | Estrategia | Costo |
-|-----------|-----------|-------|
-| **FIFO** | Reemplaza página más antigua | Bajo |
-| **LRU** | Reemplaza página menos usada recientemente | Alto |
-| **Óptimo** | Reemplaza página usada más lejanamente | Teórico |
+- P1 corre hasta su primera instrucción de I/O (tick 2) y la CPU pasa a P2.
+- En el tick 22 la CPU queda ociosa: P3 ya terminó, P1 está esperando el dispositivo de I/O y no hay nadie en la ready queue.
 
----
+Para probar otro algoritmo, cambiar el scheduler que recibe el `Kernel` en `main.py`:
 
-## 💡 Casos de estudio
-
-Se implementaron y analizaron casos de estudio que demostraron:
-
-* **Efecto convoy**: Impacto de procesos largos en FIFO
-* **Context switching**: Overhead en Round Robin
-* **Thrashing**: Problema de reemplazo excesivo de páginas
-* **Inanición**: En algoritmos no equitativos
+```python
+kernel = Kernel(scheduler=schedulerRR(3), frameSize=4, victimSelector=FifoVictimSelector())
+kernel = Kernel(scheduler=schedulerPrioridad(expropiativo=True))
+```
 
 ---
 
-## 🚦 Métricas de evaluación
+## Tecnologías
 
-Durante el desarrollo se midieron y optimizaron:
-
-* ⏱️ **Tiempo de respuesta**: Latencia desde la solicitud hasta la respuesta
-* 📊 **Utilización de CPU**: Porcentaje de tiempo útil vs ocioso
-* 🔄 **Turnover time**: Tiempo total de ejecución de un proceso
-* 💾 **Page faults**: Cantidad de accesos a memoria secundaria
-* ⚖️ **Fairness**: Equidad en la asignación de recursos
+- Python 3
+- [`tabulate`](https://pypi.org/project/tabulate/) para imprimir tablas y el diagrama de Gantt
+- [`pytest`](https://pypi.org/project/pytest/) para los tests
 
 ---
 
-## 🔑 Aprendizajes clave
+## Autor
 
-1. **Comprensión profunda del kernel**: Cómo el SO actúa como intermediario entre hardware y aplicaciones
-2. **Tradeoffs de diseño**: Cada algoritmo presenta compromisos entre rendimiento, complejidad y equidad
-3. **Simulación como herramienta**: La modelación permite entender comportamientos complejos sin hardware real
-4. **Importancia de las estructuras de datos**: Colas, tablas de páginas y PCBs son fundamentales
-5. **Debugging en concurrencia**: Herramientas y técnicas para identificar problemas en sistemas multiprogramados
+**Matías Flores** · [GitHub](https://github.com/Matias-fl)
 
----
-
-## 📝 Notas de implementación
-
-* El simulador fue desarrollado iterativamente, agregando complejidad en cada TP
-* Se priorizó la claridad del código sobre la optimización
-* Se incluyeron comentarios extensos para facilitar la comprensión
-* Las estructuras siguen convenciones de sistemas operativos reales
-
-
-## ⚖️ Licencia
-
-Este proyecto es con fines educativos.
-
-**Última actualización**: Marzo 2026
+Proyecto con fines educativos, basado en el emulador provisto por la cátedra de Sistemas Operativos (UNQ).
