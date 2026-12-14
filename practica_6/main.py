@@ -15,7 +15,8 @@ if __name__ == '__main__':
 
     ## new create the Operative System Kernel
     # "booteamos" el sistema operativo antes de prender el clock
-    kernel = Kernel()
+    # schedulers: schedulerFCFS(), schedulerRR(quantum), schedulerPrioridad(expropiativo=True/False)
+    kernel = Kernel(scheduler=schedulerFCFS(), frameSize=4, victimSelector=FifoVictimSelector())
 
     ## Switch on computer
     HARDWARE.switchOn()

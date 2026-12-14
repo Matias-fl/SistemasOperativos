@@ -72,7 +72,6 @@ class IoDeviceController():
         if (len(self._waiting_queue) > 0) and self._device.is_idle:
             ## pop(): extracts (deletes and return) the first element in queue
             pair = self._waiting_queue.pop(0)
-            #print(pair)
             pcb = pair['pcb']
             instruction = pair['instruction']
             self._currentPCB = pcb
@@ -126,39 +125,11 @@ class KillInterruptionHandler(AbstractInterruptionHandler):
             log.logger.info("Hay un proceso en waiting, esperar.")
         else:
             # Si no hay más procesos, apagamos hardware y mostramos diagrama
-            print(self.kernel.pcbTable._table)
+            log.logger.debug(self.kernel.pcbTable._table)
             HARDWARE.switchOff()
-            print(self.kernel.diagrama.table)
-            print(self.kernel.diagrama.print_gantt())
+            log.logger.debug(self.kernel.diagrama.table)
+            self.kernel.diagrama.print_gantt()
 
-
-
-# kill anterior
-# class KillInterruptionHandler(AbstractInterruptionHandler):
-
-#     def execute(self, irq):
-#         log.logger.info(" Program Finished ")
-#         pcbF = self.kernel.runningPCB
-#         pcbF.state = "Terminated"
-#         framesDelPcb = pcbF.pageTable.values()
-#         self.kernel.memoryManager.freeFrames(framesDelPcb)
-#         self.kernel.dispatcher.save(pcbF)
-#         print("PCB TERMINADO, frames Actuales:",self.kernel.memoryManager.framesLibres)
-
-#         # Si hay procesos en ReadyQueue, los cargamos
-#         if not self.kernel.scheduler.isEmpty():
-#             nextPcb = self.kernel.scheduler.getNextPcb()
-#             nextPcb.state = "Running"
-#             self.kernel.dispatcher.load(nextPcb)
-#         elif not self.kernel.ioDeviceController._currentPCB is None: #con esto verificamos si hay un proceso en waiting
-#              log.logger.info("Hay un proceso en waiting, esperar.")
-             
-#         else:
-#             print(self.kernel.pcbTable._table) #imprimo como quedaron los pcb
-#             HARDWARE.switchOff()
-#             print(self.kernel.diagrama.table)
-#             print(self.kernel.diagrama.print_gantt())
-            
 
 class IoInInterruptionHandler(AbstractInterruptionHandler):
 
@@ -190,10 +161,10 @@ class IoOutInterruptionHandler(AbstractInterruptionHandler):
 ##NEW 
 class NewIterruptionHandler(AbstractInterruptionHandler):
         def execute(self,irq):
-            log.logger.info(irq.parameters)
+            log.logger.debug(irq.parameters)
             ##crearPCB
             pcb = PCB(irq.parameters[0],irq.parameters[1])
-            log.logger.info(pcb)
+            log.logger.debug(pcb)
             ##Cargar En Memoria y devolver pageTable
             pageTable = self.kernel.loader.load(pcb)
            
@@ -205,12 +176,11 @@ class NewIterruptionHandler(AbstractInterruptionHandler):
             self.kernel.cargarPcb(pcb)
             
             log.logger.info("\n Executing program: {name}".format(name=irq.parameters[0]))
-            log.logger.info(HARDWARE)
+            log.logger.debug(HARDWARE)
 
-            ##HARDWARE.cpu.pc = 0
-            print(self.kernel.pcbTable._table)
-            print(self.kernel.scheduler.readyQueue)
-            print("Frames Dsp de asignarles al pcb:",self.kernel.memoryManager.framesLibres)
+            log.logger.debug(self.kernel.pcbTable._table)
+            log.logger.debug(self.kernel.scheduler.readyQueue)
+            log.logger.debug(f"Frames Dsp de asignarles al pcb: {self.kernel.memoryManager.framesLibres}")
 
 
 class TimeoutInterruptionHandler(AbstractInterruptionHandler):
@@ -250,10 +220,7 @@ class PageFaultInterruptionHandler(AbstractInterruptionHandler):
         pageId = irq.parameters                # Página que causó el Page Fault
         pcb = self.kernel.runningPCB           # PCB que estaba en ejecución
         self.kernel.pageFaultCount += 1
-        print(f"[PAGE FAULT #{self.kernel.pageFaultCount}]  PCB {pcb.pid} necesita la página {pageId}")
-
-        #log.logger.info(f"!!! PAGE FAULT: PCB {pcb.pid} necesita la Página {pageId}")
-
+        log.logger.info(f"[PAGE FAULT #{self.kernel.pageFaultCount}]  PCB {pcb.pid} necesita la página {pageId}")
 
         framesAsignados = self.kernel.memoryManager.alocFrames(1) #  pido un frame libre al MemoryManager 
         if not framesAsignados:
@@ -262,17 +229,17 @@ class PageFaultInterruptionHandler(AbstractInterruptionHandler):
             return
         frame = framesAsignados[0] # Obtenemos el frame
         log.logger.info(f"Asignando Frame {frame} para la Página {pageId}")
-        program = self.kernel.fileSystem.read(pcb.path) # cargo la pagina desde el filesystem al frame
         frameSize = HARDWARE.mmu.frameSize
-
-        startIndex = pageId * frameSize # inicio y fin  de la pagina
-        endIndex = min(startIndex + frameSize, len(program.instructions)) # esto es para solo leer las instrucciones que existen
+        # si la pagina fue a swap se trae de ahi, sino del programa en el filesystem
+        pagina = self.kernel.fileSystem.read(swapPath(pcb.pid, pageId))
+        if pagina is not None:
+            log.logger.info(f"Swap in: página {pageId} del PCB {pcb.pid}")
+        else:
+            instructions = self.kernel.fileSystem.read(pcb.path).instructions
+            pagina = instructions[pageId * frameSize:(pageId + 1) * frameSize]
         # Copiamos las instrucciones de esa página al frame designado
-        for i in range(startIndex, endIndex):
-            instruction = program.instructions[i]
-            offset = i % frameSize
-            physicalAddress = frame * frameSize + offset
-            HARDWARE.memory.write(physicalAddress, instruction)
+        for offset, instruction in enumerate(pagina):
+            HARDWARE.memory.write(frame * frameSize + offset, instruction)
 
         pcb.pageTable[pageId] = (frame, False) # actualizo la pagetable
 
@@ -283,14 +250,14 @@ class PageFaultInterruptionHandler(AbstractInterruptionHandler):
 
 #####
 class MemoryManager:
-    def __init__(self, frameSize, kernel):
+    def __init__(self, frameSize, kernel, victimSelector):
         HARDWARE.mmu.frameSize = frameSize
         self._kernel = kernel
         self._cantFramesActuales = HARDWARE.memory.size // HARDWARE.mmu.frameSize
         self._framesLibres = [i for i in range(self._cantFramesActuales)]
 
         self._framesUsados = dict()
-        self._victimSelector = FifoVictimSelector() #algoritmo de selecion de victima
+        self._victimSelector = victimSelector #algoritmo de selecion de victima
 
     @property
     def framesLibres(self):
@@ -310,17 +277,6 @@ class MemoryManager:
                 frames.append(frame)
         return frames
 
-    def freeFrames(self, lista):
-        # libera una lista de frames (sin tocar owners)
-        for frame in lista:
-            if frame not in self._framesLibres:
-                self._framesLibres.append(frame)
-            # quitar del selector por si estaba
-            self._victimSelector.removeFrame(frame)
-            # quitar owner si existía
-            if frame in self._framesUsados:
-                self._framesUsados.pop(frame, None)
-
     def registerFrameUsados(self, frame, pid, pageId):
         self._framesUsados[frame] = (pid, pageId)
         self._victimSelector.addFrame(frame)
@@ -336,18 +292,20 @@ class MemoryManager:
             # Buscamos el PCB del proceso que usaba el frame
             pcbVictima = self._kernel.pcbTable.get(pid)
             if pcbVictima:
+                entrada = pcbVictima.pageTable[pageId]
+                if entrada is not None and entrada[1]:
+                    # pagina dirty: se guarda en el swap antes de pisar el frame
+                    frameSize = HARDWARE.mmu.frameSize
+                    pagina = [HARDWARE.memory.read(frameVictima * frameSize + i) for i in range(frameSize)]
+                    self._kernel.fileSystem.write(swapPath(pid, pageId), pagina)
+                    log.logger.info(f"Swap out: página {pageId} del PCB {pid}")
                 # Marcamos la página como no residente (ya no está cargada)
                 pcbVictima.pageTable[pageId] = None
+                # la TLB solo tiene las paginas del proceso corriendo
+                if pcbVictima is self._kernel.runningPCB:
+                    HARDWARE.mmu.setPageFrame(pageId, None)
 
-        # Limpiamos la TLB (por si apuntaba a una página vieja)
-        if HARDWARE.mmu is not None:
-            HARDWARE.mmu.resetTLB()
-
-        # Marcamos el frame como libre nuevamente
-        if frameVictima not in self._framesLibres:
-            self._framesLibres.append(frameVictima)
-
-        # Devolvemos el número del frame liberado
+        # Devolvemos el frame sin pasarlo por la lista de libres: ya queda asignado
         return frameVictima
 
     def releaseFrames(self, lista):
@@ -377,38 +335,40 @@ class FileSystem:
         return self._disco.get(path)
 
 
+# shortcut: las paginas en swap de un proceso terminado no se borran, no molesta porque los pid no se repiten
+def swapPath(pid, pageId):
+    return f"swap/{pid}/{pageId}"
+
+
 
 class DiagramGant:
+    SIMBOLOS = {"Running": "-", "Ready": ".", "Waiting": "w"}
+
     def __init__(self,kernel):
         self._kernel = kernel
-        self.table = []
+        self.table = dict()  # (tick, pid) -> estado; busqueda O(1) al armar el diagrama
 
     @property
     def kernel(self):
         return self._kernel
-    
-    def add(self, list):
-        self.table.append(list)
 
     def checkTick(self):
-        tickActual = HARDWARE.clock.currentTick         ##Obtengo el tick actual
-        if self.kernel.runningPCB is not None:          ##Me fijo que haya un proceso en running
-            pid = self.kernel.runningPCB.pid            ##Obtengo el pid del pcb en running
-            self.kernel.diagrama.add([tickActual,pid])  ##agrego al diagrama, que pid se ejecuto en el tickActual
+        tickActual = HARDWARE.clock.currentTick
+        for pcb in self.kernel.pcbTable._table.values():   ##registro el estado de cada proceso vivo en este tick
+            self.table[(tickActual, pcb.pid)] = pcb.state
 
     def print_gantt(self):
-        ticks = [tick for tick, _ in self.table]                    ##Obtengo una lista de todos los ticks
-        max_tick = max(ticks)                                       ##Obtengo cual fue el maximo tick para el header
-        pids = sorted(set(pid for _, pid in self.table))            ##Ordeno sin repeticion los pids
-        tabla = []  
+        max_tick = max(tick for tick, _ in self.table)            ##maximo tick para el header
+        pids = sorted(set(pid for _, pid in self.table))          ##Ordeno sin repeticion los pids
+        tabla = []
         for pid in pids:
             fila = [f"P{pid}"]
-            for tick in range(max_tick + 1):                        ## + 1 para contemplar el 0         
-                simbolo = "-" if [tick, pid] in self.table else " "
-                fila.append(simbolo)
+            for tick in range(max_tick + 1):                      ## + 1 para contemplar el 0
+                fila.append(self.SIMBOLOS.get(self.table.get((tick, pid)), " "))
             tabla.append(fila)
         headers = [f"{self.kernel.scheduler.name}"] +  [ t for t in range(max_tick + 1)]
-        print(tabulate(tabla, headers=headers, tablefmt="grid"))
+        log.logger.info("\n" + tabulate(tabla, headers=headers, tablefmt="grid"))
+        log.logger.info("- Running   . Ready   w Waiting")
         
 
 ##LOADER
@@ -424,25 +384,16 @@ class Loader:
 
     def load(self, pcb):
         pcbACargar = self.kernel.fileSystem.read(pcb.path)
-        log.logger.info(pcbACargar.instructions)
+        log.logger.debug(pcbACargar.instructions)
         frameSize = HARDWARE.mmu.frameSize
         progSize = len(pcbACargar.instructions)
         paginas = (progSize + frameSize - 1) // frameSize
-        #framesParaUsar = self.kernel.memoryManager.alocFrames(paginas)
         pageTable = dict()
         #  no tiene que cargar ninguna pagina y lanza un pageFault
         for pag in range(paginas):
             pageTable[pag] = None
-        
-        # for index,inst in enumerate(pcbACargar.instructions):
-        #     pagina = index // frameSize                     
-        #     desplazamiento = index % frameSize              
-        #     frame = pageTable[pagina] 
-        #     log.logger.info(frame)
-        #     dirFisica = frame * frameSize + desplazamiento
-        #     HARDWARE.memory.write(dirFisica, inst)
         # Retornamos la tabla de páginas "virtual"
-        return pageTable 
+        return pageTable
 
 ## DISPATCHER
 class Dispatcher():
@@ -550,180 +501,75 @@ class PCBTable:
             return self._table.pop(pid)
         return None
 
-class schedulerFCFS:
+class AbstractScheduler:
+    name = 'Abstract'
+
     def __init__(self):
         self.readyQueue = []
-        self._name = 'FCFS'
 
-    @property
-    def name(self):
-        return self._name
-
-    def add (self,pcb): ##agrega un pcb a la readyQueue
+    def add(self, pcb): ##agrega un pcb a la readyQueue
         self.readyQueue.append(pcb)
 
     def isEmpty(self): ## retorna si la readyqueue esta vacia o no
         return len(self.readyQueue) == 0
 
-    def getNextPcb(self): # Si la readyQueuee sta vacia retorna none sino devuelve el primero de la readyQueue
+    def getNextPcb(self): # None si la readyQueue esta vacia, sino el primero
         if self.isEmpty():
             return None
-        else:
-            return self.readyQueue.pop(0)
-    
+        return self.readyQueue.pop(0)
+
     def checkTick(self):
-        # el scheduler FCFS no hace nada 
         pass
 
-    ##para no romper si cambio de scheduler
-    def mustExpropiate(self,PCBenPC,PCBParaAgregar):
+    def mustExpropiate(self, PCBenPC, PCBParaAgregar):
         return False
 
 
+class schedulerFCFS(AbstractScheduler):
+    name = 'FCFS'
 
-class schedulerRR:
-    def __init__(self,quantum):
-        self.readyQueue = []
+
+class schedulerRR(AbstractScheduler):
+    name = 'RR'
+
+    def __init__(self, quantum):
+        super().__init__()
         self._quantum = quantum
         HARDWARE.timer.quantum = quantum #seteo el quantum para el schedule RoundRobin
-        self._name = 'RR'
-
-    @property
-    def name(self):
-        return self._name
 
     @property
     def quantum(self):
-        return self._quantum     
+        return self._quantum
 
-    def add (self,pcb): ##agrega un pcb a la readyQueue
-        self.readyQueue.append(pcb)
 
-    def isEmpty(self): ## retorna si la readyqueue esta vacia o no
-        return len(self.readyQueue) == 0
+class schedulerPrioridad(AbstractScheduler):
+    TICKS_AGING = 5 #cada cuantos ticks se realiza el aging
 
-    def getNextPcb(self): # Si la readyQueuee esta vacia retorna none sino devuelve el primero de la readyQueue
+    def __init__(self, expropiativo=False):
+        super().__init__()
+        self._expropiativo = expropiativo
+        self._tickParaAging = self.TICKS_AGING
+        self.name = 'PrEx' if expropiativo else 'PrNEx'
+
+    def getNextPcb(self): # devuelve el pcb con mayor prioridad (0 es la mas alta)
         if self.isEmpty():
             return None
-        else:
-            return self.readyQueue.pop(0)
-
-    def checkTick(self):
-        # el scheduler RR no hace nada en cada tick
-        pass
-
-    ##para no romper si cambio de scheduler
-    def mustExpropiate(self,PCBenPC,PCBParaAgregar):
-        return False
-
-
-class schedulerPrioEx:
-    def __init__(self):
-        self.readyQueue = []
-        self._tickParaAging = 5 #cada cuanto ticks se realiza el aging 
-        HARDWARE.cpu.enable_stats = True
-        self._name = 'PrEx'
-
-    @property
-    def name(self):
-        return self._name
-
-
-    def add (self,pcb): ##agrega un pcb a la readyQueue
-        self.readyQueue.append(pcb)
-
-    def isEmpty(self): ## retorna si la readyqueue esta vacia o no
-        return len(self.readyQueue) == 0
-
-    def getNextPcb(self): # Si la readyQueuee sta vacia retorna none sino devuelve el primero de la readyQueue
-        if self.isEmpty():
-            return None
-        else:
-            return self.pcbConMayorPrioridad()
-
-    def checkTick(self):    
-        if self._tickParaAging == 0:
-            log.logger.info("Se realizo aging")
-            self._tickParaAging = 5
-            for pcb in self.readyQueue:
-                self.aumentarPrio(pcb)
-            log.logger.info(f"prioridades despues del aging: {self.readyQueue}")
-        else:
-            self._tickParaAging -= 1    
-
-
-           
-    def pcbConMayorPrioridad(self):
-        pcbConMasPrioridad = self.readyQueue[0]
-        for pcb in self.readyQueue[1:]:
-            if pcb.priorityTemp < pcbConMasPrioridad.priorityTemp:  
-                pcbConMasPrioridad = pcb
-
+        pcbConMasPrioridad = min(self.readyQueue, key=lambda pcb: pcb.priorityTemp)
         self.readyQueue.remove(pcbConMasPrioridad)
         return pcbConMasPrioridad
 
-    def aumentarPrio(self,pcb):
-        if pcb.priorityTemp > 0:
-            pcb.priorityTemp -= 1
-
-
-    def mustExpropiate(self,PCBenPC,PCBParaAgregar):
-        return PCBParaAgregar.priorityTemp < PCBenPC.priorityTemp
-
-
-
-
-
-class schedulerPrioNoEx:
-    def __init__(self):
-        self.readyQueue = []
-        self._tickParaAging = 5
-        HARDWARE.cpu.enable_stats = True
-        self._name = 'PrNEx'
-
-    @property
-    def name(self):
-        return self._name
-        
-        
-    def add (self,pcb): ##agrega un pcb a la readyQueue
-        self.readyQueue.append(pcb)
-
-    def isEmpty(self): ## retorna si la readyqueue esta vacia o no
-        return len(self.readyQueue) == 0
- 
-    def getNextPcb(self):  # Si la readyQueuee esta vacia retorna none sino devuelve el pcb con mayor prioridad(siendo 0 el mas alto)
-        if self.isEmpty(): 
-            return None
-        else:
-            return self.pcbConMayorPrioridad()
-
-    def pcbConMayorPrioridad(self):
-        pcbConMasPrioridad = self.readyQueue[0]
-        for pcb in self.readyQueue[1:]:
-            if pcb.priorityTemp < pcbConMasPrioridad.priorityTemp:  
-                pcbConMasPrioridad = pcb
-
-        self.readyQueue.remove(pcbConMasPrioridad)
-        return pcbConMasPrioridad
-    
-    def aumentarPrio(self,pcb):
-        if pcb.priorityTemp > 0:
-            pcb.priorityTemp -= 1
-
     def checkTick(self):
         if self._tickParaAging == 0:
-            log.logger.info("Se realizo aging")
-            self._tickParaAging = 5
+            self._tickParaAging = self.TICKS_AGING
             for pcb in self.readyQueue:
-                self.aumentarPrio(pcb)
-            log.logger.info(f"prioridades despues del aging: {self.readyQueue}")
+                if pcb.priorityTemp > 0:
+                    pcb.priorityTemp -= 1
+            log.logger.info(f"Se realizo aging, prioridades: {self.readyQueue}")
         else:
             self._tickParaAging -= 1
 
-    ##para no romper si cambio de scheduler
-    def mustExpropiate(self,PCBenPC,PCBParaAgregar):
-        return False
+    def mustExpropiate(self, PCBenPC, PCBParaAgregar):
+        return self._expropiativo and PCBParaAgregar.priorityTemp < PCBenPC.priorityTemp
 
 
 
@@ -754,7 +600,7 @@ class FifoVictimSelector:
 # emulates the core of an Operative System
 class Kernel():
 
-    def __init__(self):
+    def __init__(self, scheduler=None, frameSize=4, victimSelector=None):
         ## setup interruption handlers
         killHandler = KillInterruptionHandler(self)
         HARDWARE.interruptVector.register(KILL_INTERRUPTION_TYPE, killHandler)
@@ -780,15 +626,15 @@ class Kernel():
         self._ioDeviceController = IoDeviceController(HARDWARE.ioDevice)
         self._loader = Loader(self)
         self._pcbTable = PCBTable()
-        self._scheduler = schedulerFCFS()
+        self._scheduler = scheduler or schedulerFCFS()
         self._runningPCB = None
         self._dispatcher = Dispatcher(self)
         self._diagrama = DiagramGant(self)
         self._fileSystem = FileSystem()
-        self._memoryManager = MemoryManager(4,self)
+        self._memoryManager = MemoryManager(frameSize, self, victimSelector or FifoVictimSelector())
         HARDWARE.cpu.enable_stats = True
         ##para ver totalidad de frames
-        log.logger.info(self._memoryManager.framesLibres)
+        log.logger.debug(self._memoryManager.framesLibres)
         self.pageFaultCount = 0 # para saber cuantos fallos hubo
     @property
     def ioDeviceController(self):
@@ -842,7 +688,10 @@ class Kernel():
             self.dispatcher.load(pcb)
         elif self.scheduler.mustExpropiate(self.runningPCB,pcb):
             pcbExpropiado = self.runningPCB
+            self.dispatcher.save(pcbExpropiado)  # guarda su pc para que retome donde estaba
+            pcbExpropiado.state = "Ready"
             self.scheduler.add(pcbExpropiado)
+            pcb.state = "Running"
             self.dispatcher.load(pcb)
         else:
             pcb.state = "Ready"
