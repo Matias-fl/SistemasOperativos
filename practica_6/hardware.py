@@ -72,16 +72,15 @@ class InterruptVector():
 
     def handle(self, irq):
         log.logger.info("Handling {type} irq with parameters = {parameters}".format(type=irq.type, parameters=irq.parameters ))
-        self.lock.acquire()
-        try:
-            irqHandler = self._handlers[irq.type]
-        except:
-           irqHandler = None
-           log.logger.info("No Handler found for irq type: {type}".format(type=irq.type ))
+        with self.lock:
+            try:
+                irqHandler = self._handlers[irq.type]
+            except:
+               irqHandler = None
+               log.logger.info("No Handler found for irq type: {type}".format(type=irq.type ))
 
-        if not (irqHandler is None):
-            irqHandler.execute(irq)
-        self.lock.release()
+            if not (irqHandler is None):
+                irqHandler.execute(irq)
 
 
 ## emulates the Internal Clock

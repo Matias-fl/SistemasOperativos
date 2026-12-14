@@ -10,15 +10,15 @@ if __name__ == '__main__':
     log.setupLogger()
     log.logger.info('Starting emulator')
 
-    ## setup our hardware and set memory size to 25 "cells"
-    HARDWARE.setup(30)
+    ## setup our hardware and set memory size to 32 "cells" (8 frames de 4)
+    HARDWARE.setup(32)
+
+    ## new create the Operative System Kernel
+    # "booteamos" el sistema operativo antes de prender el clock
+    kernel = Kernel()
 
     ## Switch on computer
     HARDWARE.switchOn()
-
-    ## new create the Operative System Kernel
-    # "booteamos" el sistema operativo
-    kernel = Kernel()
 
     # Ahora vamos a intentar ejecutar 3 programas a la vez
     ##################

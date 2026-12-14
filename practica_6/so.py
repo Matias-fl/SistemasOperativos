@@ -259,6 +259,7 @@ class PageFaultInterruptionHandler(AbstractInterruptionHandler):
         if not framesAsignados:
             log.logger.error("No hay frames libres para manejar Page Fault.")
             HARDWARE.switchOff()
+            return
         frame = framesAsignados[0] # Obtenemos el frame
         log.logger.info(f"Asignando Frame {frame} para la Página {pageId}")
         program = self.kernel.fileSystem.read(pcb.path) # cargo la pagina desde el filesystem al frame
@@ -480,7 +481,7 @@ class PCB:
         self._pc = 0
         self._state = "Ready"
         self._path = processName
-        self._priority = prioridad
+        self._priority = prioridad if prioridad is not None else 5  # sin prioridad = la más baja, evita comparar con None
         self._priorityTemp = self._priority
         self._pageTable = dict()
 
@@ -643,10 +644,10 @@ class schedulerPrioEx:
     def checkTick(self):    
         if self._tickParaAging == 0:
             log.logger.info("Se realizo aging")
-            log.logger.info(f"prioridades despues del aging: {self.readyQueue}")
             self._tickParaAging = 5
             for pcb in self.readyQueue:
                 self.aumentarPrio(pcb)
+            log.logger.info(f"prioridades despues del aging: {self.readyQueue}")
         else:
             self._tickParaAging -= 1    
 
@@ -662,12 +663,12 @@ class schedulerPrioEx:
         return pcbConMasPrioridad
 
     def aumentarPrio(self,pcb):
-        if pcb.priorityTemp >= 0:
-            pcb._priorityTemp -= 1
+        if pcb.priorityTemp > 0:
+            pcb.priorityTemp -= 1
 
 
     def mustExpropiate(self,PCBenPC,PCBParaAgregar):
-        return PCBParaAgregar.priority < PCBenPC.priority 
+        return PCBParaAgregar.priorityTemp < PCBenPC.priorityTemp
 
 
 
@@ -713,10 +714,10 @@ class schedulerPrioNoEx:
     def checkTick(self):
         if self._tickParaAging == 0:
             log.logger.info("Se realizo aging")
-            log.logger.info(f"prioridades despues del aging: {self.readyQueue}")
             self._tickParaAging = 5
             for pcb in self.readyQueue:
                 self.aumentarPrio(pcb)
+            log.logger.info(f"prioridades despues del aging: {self.readyQueue}")
         else:
             self._tickParaAging -= 1
 
