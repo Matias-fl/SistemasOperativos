@@ -406,7 +406,8 @@ class Dispatcher():
         return self._kernel
 
     def load(self, pcb):
-        HARDWARE.cpu.pc = pcb.pc 
+        HARDWARE.cpu.pc = pcb.pc
+        HARDWARE.cpu._ir = None  # solo en api/: si no, el IR muestra la última instrucción del proceso anterior
         HARDWARE.mmu.resetTLB()
         for page, value in pcb.pageTable.items():
             if value is not None:
