@@ -1,0 +1,86 @@
+:root {
+  --fondo: #0f1115;
+  --superficie: #181b22;
+  --borde: #2a2f3a;
+  --texto: #e6e8ee;
+  --texto-suave: #9aa3b2;
+  --acento: #4f9dff;
+  --error: #f2617a;
+
+  --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
+  --mono: ui-monospace, 'Cascadia Code', Consolas, monospace;
+
+  color-scheme: dark;
+  font: 16px/1.5 var(--sans);
+  color: var(--texto);
+  background: var(--fondo);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+button {
+  font: inherit;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--borde);
+  border-radius: 6px;
+  background: var(--superficie);
+  color: var(--texto);
+  cursor: pointer;
+}
+
+button:hover:not(:disabled) {
+  border-color: var(--acento);
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+pre {
+  font: 13px/1.4 var(--mono);
+  overflow: auto;
+}
+
+/* barra lateral + contenido; en el celular se apilan */
+.layout {
+  display: grid;
+  grid-template-columns: 320px 1fr;
+  align-content: start;
+  gap: 1rem;
+  min-height: 100vh;
+  padding: 1rem;
+}
+
+.layout > aside,
+.layout > main {
+  min-width: 0;
+  padding: 1rem;
+  background: var(--superficie);
+  border: 1px solid var(--borde);
+  border-radius: 8px;
+}
+
+.layout > aside {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  align-self: start;
+}
+
+.error {
+  color: var(--error);
+  white-space: pre-line;
+}
+
+@media (max-width: 768px) {
+  .layout {
+    grid-template-columns: 1fr;
+  }
+}
