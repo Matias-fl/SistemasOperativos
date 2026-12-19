@@ -8,6 +8,7 @@ export function useSimulacion() {
   const [error, setError] = useState(null)
   const [reproduciendo, setReproduciendo] = useState(false)
   const [velocidad, setVelocidad] = useState(500)
+  const [porTimer, setPorTimer] = useState(false)   // plan B: el WebSocket falló y se reproduce llamando a paso
   // refs para que los manejadores del WebSocket y el cierre de página vean el valor actual
   const idRef = useRef(null)
   const wsRef = useRef(null)
@@ -38,6 +39,7 @@ export function useSimulacion() {
 
   const reiniciar = () => {
     soltar()
+    setPorTimer(false)
     setId(null)
     setEstado(null)
     setError(null)
@@ -64,6 +66,7 @@ export function useSimulacion() {
   }
 
   function reproducir() {
+    if (porTimer) return setReproduciendo(true)
     if (!wsRef.current) {
       const ws = api.abrirWebSocket(idRef.current)
       ws.onmessage = (evento) => {
@@ -72,7 +75,11 @@ export function useSimulacion() {
         setEstado(datos)
         if (datos.terminada) setReproduciendo(false)
       }
-      ws.onerror = () => setError('Se cortó la conexión del modo reproducir')
+      ws.onerror = () => {
+        if (wsRef.current !== ws) return
+        wsRef.current = null   // así el onclose que sigue no corta la reproducción
+        setPorTimer(true)
+      }
       ws.onclose = () => {
         if (wsRef.current === ws) cerrarWebSocket()
       }
@@ -87,6 +94,28 @@ export function useSimulacion() {
     setReproduciendo(false)
   }
 
+  // durante la reproducción, un play nuevo cambia la velocidad sin cerrar el canal
+  function cambiarVelocidad(ms) {
+    setVelocidad(ms)
+    if (reproduciendo && wsRef.current) enviar({ accion: 'play', velocidad: ms })
+  }
+
+  // plan B: un paso por vez, el siguiente recién cuando llega el estado anterior (nunca se encimen pedidos)
+  useEffect(() => {
+    if (!porTimer || !reproduciendo) return
+    if (estado?.terminada) return setReproduciendo(false)
+    const idActual = idRef.current
+    const timer = setTimeout(() => {
+      api.avanzar(idActual)
+        .then((nuevo) => idRef.current === idActual && setEstado(nuevo))   // descarta respuestas de una simulación ya reiniciada
+        .catch((e) => {
+          setError(e.message)
+          setReproduciendo(false)
+        })
+    }, velocidad)
+    return () => clearTimeout(timer)
+  }, [porTimer, reproduciendo, velocidad, estado])
+
   // al salir de la página (o desmontar) se borra la simulación del servidor
   useEffect(() => {
     addEventListener('pagehide', soltar)
@@ -97,7 +126,7 @@ export function useSimulacion() {
   }, [])   // sin dependencias: soltar solo usa refs
 
   return {
-    id, estado, cargando, error, reproduciendo, velocidad, setVelocidad,
+    id, estado, cargando, error, reproduciendo, velocidad, cambiarVelocidad,
     iniciar, paso, correr, reiniciar, reproducir, pausar,
   }
 }
