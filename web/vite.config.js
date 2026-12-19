@@ -14,4 +14,6 @@ export default defineConfig({
       },
     },
   },
+  // globals: Testing Library limpia el DOM entre tests solo si encuentra afterEach global
+  test: { environment: 'jsdom', globals: true },
 })
