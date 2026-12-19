@@ -1,9 +1,10 @@
 """API del simulador: endpoints HTTP, validación y WebSocket del modo reproducir."""
+
 import asyncio
 import json
 import time
 import uuid
-from typing import Literal, Optional
+from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
 from fastapi.exceptions import RequestValidationError
@@ -13,7 +14,7 @@ from pydantic import BaseModel, Field, model_validator
 
 from simulacion import Simulacion
 
-VENCIMIENTO = 30 * 60   # segundos sin uso
+VENCIMIENTO = 30 * 60  # segundos sin uso
 MAXIMO = 100
 TOPE_CORRER = 2000
 
@@ -23,6 +24,7 @@ app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173"], allo
 
 # ---- 2.1 modelos de lo que manda el frontend ----
 
+
 class Instruccion(BaseModel):
     tipo: Literal["CPU", "IO"]
     cantidad: int = Field(1, ge=1, le=50)
@@ -31,7 +33,7 @@ class Instruccion(BaseModel):
 class Programa(BaseModel):
     nombre: str = Field(min_length=1, max_length=30)
     instrucciones: list[Instruccion] = Field(min_length=1, max_length=50)
-    prioridad: Optional[int] = Field(None, ge=0, le=5)   # 0 es la más alta
+    prioridad: int | None = Field(None, ge=0, le=5)  # 0 es la más alta
 
 
 class Configuracion(BaseModel):
@@ -67,11 +69,15 @@ MENSAJES = {
 
 @app.exception_handler(RequestValidationError)
 async def errorDeValidacion(request: Request, exc: RequestValidationError):
-    detalle = [{
-        "loc": e["loc"],
-        "msg": MENSAJES[e["type"]].format(**e.get("ctx", {})) if e["type"] in MENSAJES
-        else e["msg"].removeprefix("Value error, "),
-    } for e in exc.errors()]
+    detalle = [
+        {
+            "loc": e["loc"],
+            "msg": MENSAJES[e["type"]].format(**e.get("ctx", {}))
+            if e["type"] in MENSAJES
+            else e["msg"].removeprefix("Value error, "),
+        }
+        for e in exc.errors()
+    ]
     return JSONResponse(status_code=422, content={"detail": detalle})
 
 
@@ -97,6 +103,7 @@ def obtener(id):
 
 
 # ---- 2.3 endpoints ----
+
 
 @app.post("/simulaciones", status_code=201)
 def crear(config: Configuracion):
@@ -133,20 +140,35 @@ def borrar(id: str):
 
 # ---- 2.7 ejemplos ----
 
-PROGRAMAS_MAIN = [   # los tres de main.py de la etapa 06
-    {"nombre": "prg1.exe", "prioridad": 3, "instrucciones": [
-        {"tipo": "CPU", "cantidad": 2}, {"tipo": "IO"}, {"tipo": "CPU", "cantidad": 3}, {"tipo": "IO"},
-        {"tipo": "CPU", "cantidad": 2}]},
+PROGRAMAS_MAIN = [  # los tres de main.py de la etapa 06
+    {
+        "nombre": "prg1.exe",
+        "prioridad": 3,
+        "instrucciones": [
+            {"tipo": "CPU", "cantidad": 2},
+            {"tipo": "IO"},
+            {"tipo": "CPU", "cantidad": 3},
+            {"tipo": "IO"},
+            {"tipo": "CPU", "cantidad": 2},
+        ],
+    },
     {"nombre": "prg2.exe", "prioridad": 1, "instrucciones": [{"tipo": "CPU", "cantidad": 7}]},
-    {"nombre": "prg3.exe", "prioridad": 2, "instrucciones": [
-        {"tipo": "CPU", "cantidad": 4}, {"tipo": "IO"}, {"tipo": "CPU", "cantidad": 1}]},
+    {
+        "nombre": "prg3.exe",
+        "prioridad": 2,
+        "instrucciones": [{"tipo": "CPU", "cantidad": 4}, {"tipo": "IO"}, {"tipo": "CPU", "cantidad": 1}],
+    },
 ]
 
 EJEMPLOS = [
-    {"nombre": "Tres programas con FCFS",
-     "config": {"memoria": 32, "frameSize": 4, "scheduler": "FCFS", "quantum": 3, "programas": PROGRAMAS_MAIN}},
-    {"nombre": "Poca memoria con Round Robin (hay reemplazos)",
-     "config": {"memoria": 8, "frameSize": 4, "scheduler": "RR", "quantum": 2, "programas": PROGRAMAS_MAIN}},
+    {
+        "nombre": "Tres programas con FCFS",
+        "config": {"memoria": 32, "frameSize": 4, "scheduler": "FCFS", "quantum": 3, "programas": PROGRAMAS_MAIN},
+    },
+    {
+        "nombre": "Poca memoria con Round Robin (hay reemplazos)",
+        "config": {"memoria": 8, "frameSize": 4, "scheduler": "RR", "quantum": 2, "programas": PROGRAMAS_MAIN},
+    },
 ]
 
 
@@ -156,6 +178,7 @@ def ejemplos():
 
 
 # ---- 2.6 WebSocket del modo reproducir ----
+
 
 @app.websocket("/simulaciones/{id}/ws")
 async def reproducir(websocket: WebSocket, id: str):
@@ -183,15 +206,15 @@ async def reproducir(websocket: WebSocket, id: str):
             try:
                 espera = velocidad / 1000 if reproduciendo else None
                 texto = await asyncio.wait_for(cola.get(), espera)
-                if texto is None:   # el cliente cerró
+                if texto is None:  # el cliente cerró
                     return
                 mensaje = json.loads(texto)
                 accion = mensaje.get("accion")
                 if accion == "play":
                     velocidad = max(50, int(mensaje.get("velocidad", 500)))
-            except asyncio.TimeoutError:
-                accion = "paso"   # pasó el intervalo del modo play: toca el próximo tick
-            except (ValueError, TypeError, AttributeError):   # JSON inválido, no es un objeto o velocidad no numérica
+            except TimeoutError:
+                accion = "paso"  # pasó el intervalo del modo play: toca el próximo tick
+            except (ValueError, TypeError, AttributeError):  # JSON inválido, no es un objeto o velocidad no numérica
                 await websocket.send_json({"error": "Mensaje inválido"})
                 continue
 
@@ -201,7 +224,9 @@ async def reproducir(websocket: WebSocket, id: str):
                 reproduciendo = False
             elif accion == "paso":
                 sim.ultimoUso = time.monotonic()
-                estado = await asyncio.to_thread(sim.paso)   # el lock se toma en otro hilo: nunca await con el lock tomado
+                estado = await asyncio.to_thread(
+                    sim.paso
+                )  # el lock se toma en otro hilo: nunca await con el lock tomado
                 await websocket.send_json(estado)
                 if estado["terminada"]:
                     await websocket.close()

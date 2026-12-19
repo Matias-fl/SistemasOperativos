@@ -1,12 +1,21 @@
 from simulacion import Simulacion
 
-PROGRAMAS = [   # los tres de main.py de la etapa 06
-    {"nombre": "prg1.exe", "instrucciones": [{"tipo": "CPU", "cantidad": 2}, {"tipo": "IO"},
-                                             {"tipo": "CPU", "cantidad": 3}, {"tipo": "IO"},
-                                             {"tipo": "CPU", "cantidad": 2}]},
+PROGRAMAS = [  # los tres de main.py de la etapa 06
+    {
+        "nombre": "prg1.exe",
+        "instrucciones": [
+            {"tipo": "CPU", "cantidad": 2},
+            {"tipo": "IO"},
+            {"tipo": "CPU", "cantidad": 3},
+            {"tipo": "IO"},
+            {"tipo": "CPU", "cantidad": 2},
+        ],
+    },
     {"nombre": "prg2.exe", "instrucciones": [{"tipo": "CPU", "cantidad": 7}]},
-    {"nombre": "prg3.exe", "instrucciones": [{"tipo": "CPU", "cantidad": 4}, {"tipo": "IO"},
-                                             {"tipo": "CPU", "cantidad": 1}]},
+    {
+        "nombre": "prg3.exe",
+        "instrucciones": [{"tipo": "CPU", "cantidad": 4}, {"tipo": "IO"}, {"tipo": "CPU", "cantidad": 1}],
+    },
 ]
 FCFS = {"memoria": 32, "frameSize": 4, "scheduler": "FCFS", "programas": PROGRAMAS}
 

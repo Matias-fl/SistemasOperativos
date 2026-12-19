@@ -1,18 +1,19 @@
 """Adaptador entre el simulador de la etapa 06 (api/simulador/) y la API."""
+
 import sys
 import threading
 from collections import deque
 from contextlib import contextmanager
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).parent / "simulador"))   # so.py usa "import hardware", no imports de paquete
+sys.path.insert(0, str(Path(__file__).parent / "simulador"))  # so.py usa "import hardware", no imports de paquete
 
-import hardware  # noqa: E402
-import so  # noqa: E402
-from hardware import ASM, STAT_INTERRUPTION_TYPE, Hardware  # noqa: E402
-from so import PCB, Kernel, Program, schedulerFCFS, schedulerPrioridad, schedulerRR  # noqa: E402
+import hardware
+import so
+from hardware import ASM, STAT_INTERRUPTION_TYPE, Hardware
+from so import PCB, Kernel, Program, schedulerFCFS, schedulerPrioridad, schedulerRR
 
-hardware.sleep = lambda segundos: None   # el clock duerme 1s por tick; acá avanzamos a demanda
+hardware.sleep = lambda segundos: None  # el clock duerme 1s por tick; acá avanzamos a demanda
 
 # HARDWARE es global en el simulador: solo una simulación puede estar activa a la vez
 LOCK = threading.Lock()
@@ -34,7 +35,6 @@ def instrucciones(programa):
 
 
 class Simulacion:
-
     def __init__(self, config):
         self.hw = Hardware()
         self.hw.setup(config["memoria"])
@@ -48,6 +48,7 @@ class Simulacion:
             if irq.type != STAT_INTERRUPTION_TYPE:
                 self.eventos.append({"tick": self.tick, "tipo": irq.type, "parametros": irq.parameters})
             manejar(irq)
+
         self.hw.interruptVector.handle = registrar
 
         with self.activa():
@@ -63,7 +64,7 @@ class Simulacion:
     @contextmanager
     def activa(self):
         with LOCK:
-            hardware.HARDWARE = so.HARDWARE = self.hw   # so.py tiene su propia referencia por el "import *"
+            hardware.HARDWARE = so.HARDWARE = self.hw  # so.py tiene su propia referencia por el "import *"
             PCB._pidCount = self._pidCount
             try:
                 yield
@@ -89,9 +90,10 @@ class Simulacion:
 
     def _estado(self):
         k, hw = self.kernel, self.hw
-        diagrama = k.diagrama.table   # (tick, pid) -> estado, anotado en cada #STAT
-        gantt = [{"pid": pcb.pid, "estados": [diagrama.get((t, pcb.pid)) for t in range(self.tick)]}
-                 for pcb in self.pcbs]
+        diagrama = k.diagrama.table  # (tick, pid) -> estado, anotado en cada #STAT
+        gantt = [
+            {"pid": pcb.pid, "estados": [diagrama.get((t, pcb.pid)) for t in range(self.tick)]} for pcb in self.pcbs
+        ]
         ticksOcupados = len({t for (t, _), e in diagrama.items() if e == "Running"})
         return {
             "tick": self.tick,

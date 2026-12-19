@@ -64,13 +64,18 @@ def test_lleno_da_503(monkeypatch):
     assert cliente.post("/simulaciones", json=FCFS).status_code == 503
 
 
-@pytest.mark.parametrize("cambio, mensaje", [
-    ({"scheduler": "PrEx", "programas": [{"nombre": "a", "instrucciones": [{"tipo": "CPU"}]}]},
-     "Con un scheduler de prioridad todos los programas necesitan prioridad"),
-    ({"memoria": 2, "frameSize": 4}, "La memoria tiene que alcanzar para al menos un frame"),
-    ({"frameSize": 0}, "Tiene que ser mayor o igual a 1"),
-    ({"programas": []}, "Tiene que tener al menos 1 elementos"),
-])
+@pytest.mark.parametrize(
+    "cambio, mensaje",
+    [
+        (
+            {"scheduler": "PrEx", "programas": [{"nombre": "a", "instrucciones": [{"tipo": "CPU"}]}]},
+            "Con un scheduler de prioridad todos los programas necesitan prioridad",
+        ),
+        ({"memoria": 2, "frameSize": 4}, "La memoria tiene que alcanzar para al menos un frame"),
+        ({"frameSize": 0}, "Tiene que ser mayor o igual a 1"),
+        ({"programas": []}, "Tiene que tener al menos 1 elementos"),
+    ],
+)
 def test_datos_invalidos_dan_422_en_espanol(cambio, mensaje):
     respuesta = cliente.post("/simulaciones", json={**FCFS, **cambio})
     assert respuesta.status_code == 422
@@ -91,10 +96,10 @@ def test_websocket_paso_play_pausa_y_corte_al_terminar():
         assert ws.receive_json()["tick"] == 1
         ws.send_text("no es json")
         assert "error" in ws.receive_json()
-        ws.send_json({"accion": "play", "velocidad": 1})   # se lleva al mínimo de 50 ms
+        ws.send_json({"accion": "play", "velocidad": 1})  # se lleva al mínimo de 50 ms
         assert ws.receive_json()["tick"] == 2
         ws.send_json({"accion": "play", "velocidad": 50})
-        ws.send_json({"accion": "pausa"})   # llega antes de los 50 ms: no avanza
+        ws.send_json({"accion": "pausa"})  # llega antes de los 50 ms: no avanza
         ws.send_json({"accion": "paso"})
         assert ws.receive_json()["tick"] == 3
         ws.send_json({"accion": "play", "velocidad": 50})
@@ -106,7 +111,6 @@ def test_websocket_paso_play_pausa_y_corte_al_terminar():
 
 
 def test_websocket_de_simulacion_inexistente_se_cierra():
-    with cliente.websocket_connect("/simulaciones/nada/ws") as ws:
-        with pytest.raises(WebSocketDisconnect) as error:
-            ws.receive_json()
+    with cliente.websocket_connect("/simulaciones/nada/ws") as ws, pytest.raises(WebSocketDisconnect) as error:
+        ws.receive_json()
     assert error.value.code == 4404

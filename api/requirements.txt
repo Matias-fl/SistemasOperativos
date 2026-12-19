@@ -3,3 +3,4 @@ uvicorn[standard]
 tabulate>=0.9
 pytest
 httpx
+ruff
