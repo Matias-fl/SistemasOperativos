@@ -1,33 +1,42 @@
+import { memo } from 'react'
 import { colorProceso } from '../utils/colores'
 import Pid from './Pid'
 
 // mismos símbolos que DiagramGant.print_gantt del simulador, para comparar con la consola
 const SIMBOLO = { Running: '-', Ready: '.', Waiting: 'w' }
 
-export default function Gantt({ gantt = [], tick = 0 }) {
-  const actual = tick - 1   // último tick ejecutado
+function Gantt({ gantt = [], tick = 0 }) {
+  const actual = tick - 1 // último tick ejecutado
   return (
     <section className="panel ancho">
       <h2>Diagrama de Gantt</h2>
       {gantt.length && tick ? (
         <>
-          <div className="gantt-scroll">
+          {/* tabIndex: la caja scrollea por su cuenta, así se puede mover con las flechas del teclado */}
+          <div className="gantt-scroll" tabIndex={0} role="region" aria-label="Diagrama de Gantt">
             <table className="gantt">
               <thead>
                 <tr>
                   <th scope="col">Proceso</th>
                   {Array.from({ length: tick }, (_, t) => (
-                    <th key={t} scope="col" className={t === actual ? 'actual' : undefined}>{t}</th>
+                    <th key={t} scope="col" className={t === actual ? 'actual' : undefined}>
+                      {t}
+                    </th>
                   ))}
                 </tr>
               </thead>
               <tbody>
                 {gantt.map(({ pid, estados }) => (
                   <tr key={pid} style={{ '--color': colorProceso(pid) }}>
-                    <th scope="row"><Pid pid={pid} /></th>
+                    <th scope="row">
+                      <Pid pid={pid} />
+                    </th>
                     {estados.map((estado, t) => (
-                      <td key={t} className={[estado, t === actual && 'actual'].filter(Boolean).join(' ')}
-                          title={`P${pid}, tick ${t}: ${estado ?? 'no existe'}`}>
+                      <td
+                        key={t}
+                        className={[estado, t === actual && 'actual'].filter(Boolean).join(' ')}
+                        title={`P${pid}, tick ${t}: ${estado ?? 'no existe'}`}
+                      >
                         {SIMBOLO[estado] ?? ''}
                       </td>
                     ))}
@@ -47,3 +56,6 @@ export default function Gantt({ gantt = [], tick = 0 }) {
     </section>
   )
 }
+
+// memo: con miles de celdas, redibujarlo cuando su estado no cambió (cargando, velocidad, errores) se nota
+export default memo(Gantt)

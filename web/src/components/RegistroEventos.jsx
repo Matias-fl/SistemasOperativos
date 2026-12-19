@@ -3,7 +3,7 @@ export default function RegistroEventos({ eventos = [] }) {
     <section className="panel ancho">
       <h2>Interrupciones</h2>
       {eventos.length ? (
-        <ol className="eventos">
+        <ol className="eventos" tabIndex={0} aria-label="Registro de interrupciones">
           {[...eventos].reverse().map((e, i) => (
             <li key={eventos.length - i}>
               <span className="tick">tick {e.tick}</span>
