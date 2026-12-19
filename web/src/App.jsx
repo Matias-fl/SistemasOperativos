@@ -21,8 +21,18 @@ export default function App() {
         <h1>Simulador de SO</h1>
         <Controles sim={sim} />
         {/* los 422 se muestran al lado de cada campo del panel */}
-        {sim.error && !sim.erroresCampos && <p className="error" role="alert">{sim.error}</p>}
-        <PanelConfig onIniciar={sim.iniciar} erroresServidor={sim.erroresCampos} enCurso={sim.id != null} cargando={sim.cargando} />
+        {sim.error && !sim.erroresCampos && (
+          <div role="alert">
+            <p className="error">{sim.error}</p>
+            {sim.vencida && <button onClick={sim.reintentar}>Reiniciar con la misma configuración</button>}
+          </div>
+        )}
+        <PanelConfig
+          onIniciar={sim.iniciar}
+          erroresServidor={sim.erroresCampos}
+          enCurso={sim.id != null}
+          cargando={sim.cargando}
+        />
       </aside>
       <main>
         {e ? (
@@ -38,7 +48,9 @@ export default function App() {
             <RegistroEventos eventos={e.eventos} />
           </div>
         ) : (
-          <p className="panel">Todavía no hay simulación.</p>
+          <p className="panel" role="status">
+            {sim.despertando ? 'Despertando el servidor… (puede tardar hasta un minuto)' : 'Todavía no hay simulación.'}
+          </p>
         )}
       </main>
     </div>

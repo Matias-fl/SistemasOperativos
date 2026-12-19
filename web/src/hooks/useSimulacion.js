@@ -6,24 +6,37 @@ export function useSimulacion() {
   const [estado, setEstado] = useState(null)
   const [cargando, setCargando] = useState(false)
   const [error, setError] = useState(null)
-  const [erroresCampos, setErroresCampos] = useState(null)   // 422 del backend, por campo
+  const [erroresCampos, setErroresCampos] = useState(null) // 422 del backend, por campo
   const [reproduciendo, setReproduciendo] = useState(false)
   const [velocidad, setVelocidad] = useState(500)
-  const [porTimer, setPorTimer] = useState(false)   // plan B: el WebSocket falló y se reproduce llamando a paso
+  const [porTimer, setPorTimer] = useState(false) // plan B: el WebSocket falló y se reproduce llamando a paso
+  const [vencida, setVencida] = useState(false) // el backend respondió 404: se ofrece reiniciar con la misma configuración
+  const [despertando, setDespertando] = useState(false)
   // refs para que los manejadores del WebSocket y el cierre de página vean el valor actual
   const idRef = useRef(null)
   const wsRef = useRef(null)
+  const configRef = useRef(null)
+
+  function fallo(e) {
+    setError(e.message)
+    setErroresCampos(e.campos ?? null)
+    setVencida(e.status === 404)
+  }
 
   async function ejecutar(accion) {
     setCargando(true)
     setError(null)
     setErroresCampos(null)
+    setVencida(false)
+    // el plan gratis del hosting duerme el servidor: el primer pedido puede tardar medio minuto
+    const aviso = setTimeout(() => setDespertando(true), 2000)
     try {
       await accion()
     } catch (e) {
-      setError(e.message)
-      setErroresCampos(e.campos ?? null)
+      fallo(e)
     } finally {
+      clearTimeout(aviso)
+      setDespertando(false)
       setCargando(false)
     }
   }
@@ -36,7 +49,7 @@ export function useSimulacion() {
 
   function soltar() {
     cerrarWebSocket()
-    if (idRef.current) api.borrar(idRef.current).catch(() => {})   // si ya venció no importa
+    if (idRef.current) api.borrar(idRef.current).catch(() => {}) // si ya venció no importa
     idRef.current = null
   }
 
@@ -46,18 +59,22 @@ export function useSimulacion() {
     setId(null)
     setEstado(null)
     setError(null)
+    setVencida(false)
   }
 
-  const iniciar = (config) => ejecutar(async () => {
-    reiniciar()
-    const creada = await api.crear(config)
-    idRef.current = creada.id
-    setId(creada.id)
-    setEstado(creada.estado)
-  })
+  const iniciar = (config) =>
+    ejecutar(async () => {
+      reiniciar()
+      configRef.current = config
+      const creada = await api.crear(config)
+      idRef.current = creada.id
+      setId(creada.id)
+      setEstado(creada.estado)
+    })
 
   const paso = (n = 1) => ejecutar(async () => setEstado(await api.avanzar(idRef.current, n)))
   const correr = () => ejecutar(async () => setEstado(await api.correr(idRef.current)))
+  const reintentar = () => iniciar(configRef.current)
 
   function enviar(mensaje) {
     const ws = wsRef.current
@@ -79,10 +96,11 @@ export function useSimulacion() {
       }
       ws.onerror = () => {
         if (wsRef.current !== ws) return
-        wsRef.current = null   // así el onclose que sigue no corta la reproducción
+        wsRef.current = null // así el onclose que sigue no corta la reproducción
         setPorTimer(true)
       }
-      ws.onclose = () => {
+      ws.onclose = (evento) => {
+        if (evento.code === 4404) fallo({ message: evento.reason, status: 404 }) // la simulación venció
         if (wsRef.current === ws) cerrarWebSocket()
       }
       wsRef.current = ws
@@ -104,14 +122,18 @@ export function useSimulacion() {
 
   // plan B: un paso por vez, el siguiente recién cuando llega el estado anterior (nunca se encimen pedidos)
   useEffect(() => {
-    if (!porTimer || !reproduciendo) return
-    if (estado?.terminada) return setReproduciendo(false)
+    if (!porTimer || !reproduciendo || estado?.terminada) return
     const idActual = idRef.current
     const timer = setTimeout(() => {
-      api.avanzar(idActual)
-        .then((nuevo) => idRef.current === idActual && setEstado(nuevo))   // descarta respuestas de una simulación ya reiniciada
+      api
+        .avanzar(idActual)
+        .then((nuevo) => {
+          if (idRef.current !== idActual) return // descarta respuestas de una simulación ya reiniciada
+          setEstado(nuevo)
+          if (nuevo.terminada) setReproduciendo(false)
+        })
         .catch((e) => {
-          setError(e.message)
+          fallo(e)
           setReproduciendo(false)
         })
     }, velocidad)
@@ -125,10 +147,26 @@ export function useSimulacion() {
       removeEventListener('pagehide', soltar)
       soltar()
     }
-  }, [])   // sin dependencias: soltar solo usa refs
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- soltar solo usa refs: alcanza con registrarlo una vez
+  }, [])
 
   return {
-    id, estado, cargando, error, erroresCampos, reproduciendo, velocidad, cambiarVelocidad,
-    iniciar, paso, correr, reiniciar, reproducir, pausar,
+    id,
+    estado,
+    cargando,
+    error,
+    erroresCampos,
+    vencida,
+    despertando,
+    reproduciendo,
+    velocidad,
+    cambiarVelocidad,
+    iniciar,
+    paso,
+    correr,
+    reiniciar,
+    reintentar,
+    reproducir,
+    pausar,
   }
 }
