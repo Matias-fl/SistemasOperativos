@@ -11,7 +11,13 @@ export default function DispositivoIO({ io }) {
         <dt>En espera</dt>
         <dd>
           {cola.length ? (
-            <ol className="cola">{cola.map((pid) => <li key={pid}><Pid pid={pid} /></li>)}</ol>
+            <ol className="cola">
+              {cola.map((pid) => (
+                <li key={pid}>
+                  <Pid pid={pid} />
+                </li>
+              ))}
+            </ol>
           ) : (
             <span className="vacio">Nadie</span>
           )}

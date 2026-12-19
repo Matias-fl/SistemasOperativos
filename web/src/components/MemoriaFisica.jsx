@@ -8,8 +8,11 @@ export default function MemoriaFisica({ frames = [], memoria = [] }) {
       {frames.length ? (
         <ul className="frames">
           {frames.map(({ frame, pid, pagina }) => (
-            <li key={frame} className={pid == null ? 'frame libre' : 'frame'}
-                style={pid == null ? undefined : { '--color': colorProceso(pid) }}>
+            <li
+              key={frame}
+              className={pid == null ? 'frame libre' : 'frame'}
+              style={pid == null ? undefined : { '--color': colorProceso(pid) }}
+            >
               <strong>Frame {frame}</strong>
               <span>{pid == null ? 'Libre' : `P${pid} · página ${pagina}`}</span>
               <ol className="celdas">

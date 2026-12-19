@@ -8,11 +8,21 @@ export default function TablasPaginas({ pcbs = [] }) {
         <div className="tablas-paginas">
           {pcbs.map((pcb) => (
             <table key={pcb.pid}>
-              <caption><Pid pid={pcb.pid} /></caption>
-              <thead><tr><th scope="col">Página</th><th scope="col">Frame</th></tr></thead>
+              <caption>
+                <Pid pid={pcb.pid} />
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Página</th>
+                  <th scope="col">Frame</th>
+                </tr>
+              </thead>
               <tbody>
                 {Object.entries(pcb.pageTable ?? {}).map(([pagina, frame]) => (
-                  <tr key={pagina}><td>{pagina}</td><td>{frame ?? '—'}</td></tr>
+                  <tr key={pagina}>
+                    <td>{pagina}</td>
+                    <td>{frame ?? '—'}</td>
+                  </tr>
                 ))}
               </tbody>
             </table>
