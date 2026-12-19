@@ -39,8 +39,9 @@ class Programa(BaseModel):
 class Configuracion(BaseModel):
     memoria: int = Field(ge=1, le=256)
     frameSize: int = Field(ge=1, le=16)
-    scheduler: Literal["FCFS", "RR", "PrNEx", "PrEx"]
+    scheduler: Literal["FCFS", "RR", "PrNEx", "PrEx", "SJF"]
     quantum: int = Field(3, ge=1, le=20)
+    victima: Literal["FIFO", "LRU", "SC"] = "FIFO"  # selección de víctima; SC es segunda oportunidad
     programas: list[Programa] = Field(min_length=1, max_length=10)
 
     @model_validator(mode="after")

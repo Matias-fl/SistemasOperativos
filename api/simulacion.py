@@ -3,26 +3,38 @@
 import sys
 import threading
 from collections import deque
-from contextlib import contextmanager
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent / "simulador"))  # so.py usa "import hardware", no imports de paquete
 
 import hardware
-import so
 from hardware import ASM, STAT_INTERRUPTION_TYPE, Hardware
-from so import PCB, Kernel, Program, schedulerFCFS, schedulerPrioridad, schedulerRR
+from so import (
+    FifoVictimSelector,
+    Kernel,
+    LruVictimSelector,
+    Program,
+    SegundaOportunidadVictimSelector,
+    schedulerFCFS,
+    schedulerPrioridad,
+    schedulerRR,
+    schedulerSJF,
+)
 
 hardware.sleep = lambda segundos: None  # el clock duerme 1s por tick; acá avanzamos a demanda
-
-# HARDWARE es global en el simulador: solo una simulación puede estar activa a la vez
-LOCK = threading.Lock()
 
 SCHEDULERS = {
     "FCFS": lambda quantum: schedulerFCFS(),
     "RR": lambda quantum: schedulerRR(quantum),
     "PrNEx": lambda quantum: schedulerPrioridad(expropiativo=False),
     "PrEx": lambda quantum: schedulerPrioridad(expropiativo=True),
+    "SJF": lambda quantum: schedulerSJF(),
+}
+
+VICTIMAS = {
+    "FIFO": lambda mmu: FifoVictimSelector(),
+    "LRU": LruVictimSelector,
+    "SC": SegundaOportunidadVictimSelector,
 }
 
 
@@ -39,8 +51,10 @@ class Simulacion:
         self.hw = Hardware()
         self.hw.setup(config["memoria"])
         self.tick = 0
-        self._pidCount = 0
         self.eventos = deque(maxlen=50)
+        # cada simulación tiene su hardware, así que distintas simulaciones corren en paralelo;
+        # este lock solo evita que dos pedidos (HTTP y WebSocket) avancen la misma a la vez
+        self._lock = threading.Lock()
 
         manejar = self.hw.interruptVector.handle
 
@@ -51,32 +65,22 @@ class Simulacion:
 
         self.hw.interruptVector.handle = registrar
 
-        with self.activa():
-            scheduler = SCHEDULERS[config["scheduler"]](config.get("quantum"))
-            self.kernel = Kernel(scheduler=scheduler, frameSize=config["frameSize"])
-            for p in config["programas"]:
-                path = "C:/" + p["nombre"]
-                self.kernel.fileSystem.write(path, Program(p["nombre"], instrucciones(p)))
-                self.kernel.run(path, p.get("prioridad"))
-            # todos llegan en el tick 0: guardamos los PCB acá porque el kernel los saca de pcbTable al terminar
-            self.pcbs = list(self.kernel.pcbTable._table.values())
-
-    @contextmanager
-    def activa(self):
-        with LOCK:
-            hardware.HARDWARE = so.HARDWARE = self.hw  # so.py tiene su propia referencia por el "import *"
-            PCB._pidCount = self._pidCount
-            try:
-                yield
-            finally:
-                self._pidCount = PCB._pidCount
+        scheduler = SCHEDULERS[config["scheduler"]](config.get("quantum"))
+        victima = VICTIMAS[config.get("victima", "FIFO")](self.hw.mmu)
+        self.kernel = Kernel(self.hw, scheduler=scheduler, frameSize=config["frameSize"], victimSelector=victima)
+        for p in config["programas"]:
+            path = "C:/" + p["nombre"]
+            self.kernel.fileSystem.write(path, Program(p["nombre"], instrucciones(p)))
+            self.kernel.run(path, p.get("prioridad"))
+        # todos llegan en el tick 0: guardamos los PCB acá porque el kernel los saca de pcbTable al terminar
+        self.pcbs = list(self.kernel.pcbTable._table.values())
 
     @property
     def terminada(self):
         return not self.kernel.pcbTable._table
 
     def paso(self, n=1):
-        with self.activa():
+        with self._lock:
             for _ in range(n):
                 if self.terminada:
                     break
@@ -85,7 +89,7 @@ class Simulacion:
             return self._estado()
 
     def estado(self):
-        with self.activa():
+        with self._lock:
             return self._estado()
 
     def _estado(self):

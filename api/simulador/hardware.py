@@ -152,11 +152,15 @@ class Memory():
 ## emulates the Memory Management Unit (MMU)
 class MMU():
 
-    def __init__(self, memory):
+    def __init__(self, memory, interruptVector):
         self._memory = memory
+        self._interruptVector = interruptVector
         self._frameSize = 0
         self._limit = 999
         self._tlb = dict()
+        self._accesos = 0
+        self.ultimoUso = dict()     # frame -> número del último acceso (lo usa LRU)
+        self.referenciado = set()   # frames con el bit de referencia en 1 (lo usa segunda oportunidad)
 
     @property
     def limit(self):
@@ -192,7 +196,7 @@ class MMU():
         frameId = self._tlb[pageId]
         if frameId is None:
             pageFaultIRQ = IRQ(PAGE_FAULT_INTERRUPTION_TYPE, pageId)
-            HARDWARE.interruptVector.handle(pageFaultIRQ)
+            self._interruptVector.handle(pageFaultIRQ)
 
     #  Reintento: consultamos otra vez la TLB
             frameId = self._tlb.get(pageId, None)
@@ -203,7 +207,9 @@ class MMU():
 
 
         ### setear los flags manejados por el MMU para los algoritmos de seleccion de victima
-
+        self._accesos += 1
+        self.ultimoUso[frameId] = self._accesos
+        self.referenciado.add(frameId)
 
         #
         ##calculamos la direccion fisica resultante
@@ -282,7 +288,8 @@ class Cpu():
 ## emulates an Input/output device of the Hardware
 class AbstractIODevice():
 
-    def __init__(self, deviceId, deviceTime):
+    def __init__(self, deviceId, deviceTime, interruptVector):
+        self._interruptVector = interruptVector
         self._deviceId = deviceId
         self._deviceTime = deviceTime
         self._busy = False
@@ -315,14 +322,14 @@ class AbstractIODevice():
                 ## operation execution has finished
                 self._busy = False
                 ioOutIRQ = IRQ(IO_OUT_INTERRUPTION_TYPE, self._deviceId)
-                HARDWARE.interruptVector.handle(ioOutIRQ)
+                self._interruptVector.handle(ioOutIRQ)
             else:
                 log.logger.info("device {deviceId} - Busy: {ticksCount} of {deviceTime}".format(deviceId = self.deviceId, ticksCount = self._ticksCount, deviceTime = self._deviceTime))
 
 
 class PrinterIODevice(AbstractIODevice):
-    def __init__(self):
-        super(PrinterIODevice, self).__init__("Printer", 3)
+    def __init__(self, interruptVector):
+        super(PrinterIODevice, self).__init__("Printer", 3, interruptVector)
 
 
 class Timer:
@@ -366,8 +373,8 @@ class Hardware():
         self._memory = Memory(memorySize)
         self._interruptVector = InterruptVector()
         self._clock = Clock()
-        self._ioDevice = PrinterIODevice()
-        self._mmu = MMU(self._memory)
+        self._ioDevice = PrinterIODevice(self._interruptVector)
+        self._mmu = MMU(self._memory, self._interruptVector)
         self._cpu = Cpu(self._mmu, self._interruptVector)
         self._timer = Timer(self._cpu, self._interruptVector)
         self._clock.addSubscriber(self._ioDevice)
@@ -411,8 +418,4 @@ class Hardware():
 
     def __repr__(self):
         return "HARDWARE state {cpu}\n{mem}".format(cpu=self._cpu, mem=self._memory)
-
-### HARDWARE is a global variable
-### can be access from any
-HARDWARE = Hardware()
 
