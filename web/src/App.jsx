@@ -1,4 +1,5 @@
 import { ejemplos } from './api/simulador'
+import Controles from './components/Controles'
 import Cpu from './components/Cpu'
 import DispositivoIO from './components/DispositivoIO'
 import Gantt from './components/Gantt'
@@ -21,9 +22,7 @@ export default function App() {
         <button onClick={() => sim.iniciar(ejemplos().then(([primero]) => primero.config))} disabled={sim.cargando}>
           Cargar ejemplo e iniciar
         </button>
-        <button onClick={() => sim.paso()} disabled={!sim.id || sim.cargando || e?.terminada}>
-          Paso
-        </button>
+        <Controles sim={sim} />
         {sim.error && <p className="error" role="alert">{sim.error}</p>}
       </aside>
       <main>

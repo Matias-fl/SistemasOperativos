@@ -79,6 +79,26 @@ pre {
   align-self: start;
 }
 
+.controles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.controles p {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.controles select {
+  font: inherit;
+  padding: 0.25rem;
+  background: var(--superficie);
+  color: var(--texto);
+  border: 1px solid var(--borde);
+  border-radius: 6px;
+}
+
 /* ---- dashboard ---- */
 
 .dashboard {
