@@ -5,6 +5,17 @@ import Pid from './Pid'
 // mismos símbolos que DiagramGant.print_gantt del simulador, para comparar con la consola
 const SIMBOLO = { Running: '-', Ready: '.', Waiting: 'w' }
 
+// una fila por proceso y una columna por tick; celda vacía si el proceso no existía en ese tick
+function descargarCsv(gantt, tick) {
+  const filas = [
+    ['Proceso', ...Array.from({ length: tick }, (_, t) => t)],
+    ...gantt.map(({ pid, estados }) => [`P${pid}`, ...estados.map((estado) => estado ?? '')]),
+  ]
+  const url = URL.createObjectURL(new Blob([filas.map((f) => f.join(',')).join('\n')], { type: 'text/csv' }))
+  Object.assign(document.createElement('a'), { href: url, download: 'gantt.csv' }).click()
+  URL.revokeObjectURL(url)
+}
+
 function Gantt({ gantt = [], tick = 0 }) {
   const actual = tick - 1 // último tick ejecutado
   return (
@@ -49,6 +60,7 @@ function Gantt({ gantt = [], tick = 0 }) {
             <span className="Running">-</span> Running <span className="Ready">.</span> Ready{' '}
             <span className="Waiting">w</span> Waiting
           </p>
+          <button onClick={() => descargarCsv(gantt, tick)}>Descargar CSV</button>
         </>
       ) : (
         <p className="vacio">Todavía no pasó ningún tick</p>

@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import * as api from '../api/simulador'
+import Comparador from '../components/Comparador'
 import Controles from '../components/Controles'
 import Cpu from '../components/Cpu'
 import DispositivoIO from '../components/DispositivoIO'
@@ -116,4 +117,23 @@ test('PanelConfig: con scheduler de prioridad exige prioridad y no envía', () =
   fireEvent.click(screen.getByRole('button', { name: 'Iniciar' }))
   expect(screen.getByText(/Obligatoria con este scheduler/)).toBeTruthy()
   expect(onIniciar).not.toHaveBeenCalled()
+})
+
+test('RegistroEventos: cada interrupción trae la frase de qué hizo el kernel', () => {
+  render(<RegistroEventos eventos={e.eventos} />)
+  expect(screen.getAllByRole('listitem')[0].textContent).toContain('pidió entrada/salida')
+  expect(screen.getAllByText(/La página 1 no estaba en memoria/)).toHaveLength(2)
+})
+
+test('Comparador: una columna por scheduler con su Gantt', () => {
+  const comparacion = {
+    resultados: [
+      { scheduler: 'FCFS', estado: e },
+      { scheduler: 'SJF', estado: e },
+    ],
+  }
+  render(<Comparador comparacion={comparacion} onCerrar={() => {}} />)
+  expect(screen.getByRole('heading', { name: 'FCFS' })).toBeTruthy()
+  expect(screen.getByRole('heading', { name: 'SJF (ráfaga más corta)' })).toBeTruthy()
+  expect(screen.getAllByRole('region', { name: 'Diagrama de Gantt' })).toHaveLength(2)
 })

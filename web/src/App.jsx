@@ -1,3 +1,6 @@
+import { useState } from 'react'
+import * as api from './api/simulador'
+import Comparador from './components/Comparador'
 import Controles from './components/Controles'
 import Cpu from './components/Cpu'
 import DispositivoIO from './components/DispositivoIO'
@@ -14,6 +17,24 @@ import { useSimulacion } from './hooks/useSimulacion'
 export default function App() {
   const sim = useSimulacion()
   const e = sim.estado
+  const [comparacion, setComparacion] = useState(null) // { cargando } | { resultados } | { error }
+
+  async function comparar(config, otroScheduler) {
+    setComparacion({ cargando: true })
+    try {
+      const resultados = await Promise.all(
+        [config.scheduler, otroScheduler].map(async (scheduler) => {
+          const { id } = await api.crear({ ...config, scheduler })
+          const estado = await api.correr(id)
+          api.borrar(id).catch(() => {}) // si falla, el servidor igual la borra al vencer
+          return { scheduler, estado }
+        }),
+      )
+      setComparacion({ resultados })
+    } catch (error) {
+      setComparacion({ error: error.message })
+    }
+  }
 
   return (
     <div className="layout">
@@ -28,14 +49,20 @@ export default function App() {
           </div>
         )}
         <PanelConfig
-          onIniciar={sim.iniciar}
+          onIniciar={(config) => {
+            setComparacion(null)
+            sim.iniciar(config)
+          }}
+          onComparar={comparar}
           erroresServidor={sim.erroresCampos}
           enCurso={sim.id != null}
           cargando={sim.cargando}
         />
       </aside>
       <main>
-        {e ? (
+        {comparacion ? (
+          <Comparador comparacion={comparacion} onCerrar={() => setComparacion(null)} />
+        ) : e ? (
           <div className="dashboard">
             <Metricas tick={e.tick} metricas={e.metricas} pcbs={e.pcbs} />
             <Cpu cpu={e.cpu} />

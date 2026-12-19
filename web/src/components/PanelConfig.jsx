@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ejemplos as pedirEjemplos } from '../api/simulador'
+import { SCHEDULERS } from '../utils/schedulers'
 
 const GUARDADA = 'configuracion'
 const INICIAL = {
@@ -9,12 +10,7 @@ const INICIAL = {
   quantum: 3,
   programas: [{ nombre: 'prg1.exe', prioridad: null, instrucciones: [{ tipo: 'CPU', cantidad: 3 }] }],
 }
-const SCHEDULERS = {
-  FCFS: 'FCFS',
-  RR: 'Round Robin',
-  PrNEx: 'Prioridad no expropiativo',
-  PrEx: 'Prioridad expropiativo',
-}
+const VICTIMAS = { FIFO: 'FIFO', LRU: 'LRU (menos usada recientemente)', SC: 'Segunda oportunidad' }
 
 function cargarGuardada() {
   try {
@@ -49,8 +45,9 @@ function mover(lista, i, delta) {
   return copia
 }
 
-export default function PanelConfig({ onIniciar, erroresServidor, enCurso, cargando }) {
+export default function PanelConfig({ onIniciar, onComparar, erroresServidor, enCurso, cargando }) {
   const [config, setConfig] = useState(cargarGuardada)
+  const [otroScheduler, setOtroScheduler] = useState('RR')
   const [erroresLocales, setErroresLocales] = useState({})
   const [ejemplos, setEjemplos] = useState(null) // null mientras el servidor no respondió
   const errores = { ...erroresServidor, ...erroresLocales }
@@ -74,6 +71,13 @@ export default function PanelConfig({ onIniciar, erroresServidor, enCurso, carga
     const encontrados = validar(config)
     setErroresLocales(encontrados)
     if (!Object.keys(encontrados).length) onIniciar(config)
+  }
+
+  // la misma carga con los dos schedulers: las dos configuraciones tienen que ser válidas
+  function comparar() {
+    const encontrados = { ...validar(config), ...validar({ ...config, scheduler: otroScheduler }) }
+    setErroresLocales(encontrados)
+    if (!Object.keys(encontrados).length) onComparar(config, otroScheduler)
   }
 
   const errorDe = (campo) => errores[campo] && <span className="error"> {errores[campo]}</span>
@@ -141,6 +145,16 @@ export default function PanelConfig({ onIniciar, erroresServidor, enCurso, carga
           onChange={(ev) => cambiar({ quantum: numero(ev.target.value) })}
         />
         {errorDe('quantum')}
+      </label>
+      <label>
+        Selección de víctima{' '}
+        <select value={config.victima ?? 'FIFO'} onChange={(ev) => cambiar({ victima: ev.target.value })}>
+          {Object.entries(VICTIMAS).map(([valor, nombre]) => (
+            <option key={valor} value={valor}>
+              {nombre}
+            </option>
+          ))}
+        </select>
       </label>
 
       <h3>Programas</h3>
@@ -246,6 +260,21 @@ export default function PanelConfig({ onIniciar, erroresServidor, enCurso, carga
       <button type="submit" disabled={cargando}>
         Iniciar
       </button>
+      <div className="botones">
+        <label>
+          Comparar con{' '}
+          <select value={otroScheduler} onChange={(ev) => setOtroScheduler(ev.target.value)}>
+            {Object.entries(SCHEDULERS).map(([valor, nombre]) => (
+              <option key={valor} value={valor}>
+                {nombre}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button type="button" onClick={comparar}>
+          Comparar
+        </button>
+      </div>
     </form>
   )
 }
