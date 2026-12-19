@@ -21,7 +21,12 @@ async function pedir(ruta, opciones = {}) {
   }
   if (respuesta.status === 204) return null
   const datos = await respuesta.json().catch(() => null)
-  if (!respuesta.ok) throw new Error(mensajeDeError(datos, respuesta.status))
+  if (!respuesta.ok) {
+    const error = new Error(mensajeDeError(datos, respuesta.status))
+    // 422: además, cada mensaje por campo ("programas.0.nombre"; "" si es de toda la configuración)
+    if (Array.isArray(datos?.detail)) error.campos = Object.fromEntries(datos.detail.map((e) => [e.loc.slice(1).join('.'), e.msg]))
+    throw error
+  }
   return datos
 }
 
