@@ -1,10 +1,10 @@
-import { ejemplos } from './api/simulador'
 import Controles from './components/Controles'
 import Cpu from './components/Cpu'
 import DispositivoIO from './components/DispositivoIO'
 import Gantt from './components/Gantt'
 import MemoriaFisica from './components/MemoriaFisica'
 import Metricas from './components/Metricas'
+import PanelConfig from './components/PanelConfig'
 import ReadyQueue from './components/ReadyQueue'
 import RegistroEventos from './components/RegistroEventos'
 import TablaPcbs from './components/TablaPcbs'
@@ -19,11 +19,10 @@ export default function App() {
     <div className="layout">
       <aside>
         <h1>Simulador de SO</h1>
-        <button onClick={() => sim.iniciar(ejemplos().then(([primero]) => primero.config))} disabled={sim.cargando}>
-          Cargar ejemplo e iniciar
-        </button>
         <Controles sim={sim} />
-        {sim.error && <p className="error" role="alert">{sim.error}</p>}
+        {/* los 422 se muestran al lado de cada campo del panel */}
+        {sim.error && !sim.erroresCampos && <p className="error" role="alert">{sim.error}</p>}
+        <PanelConfig onIniciar={sim.iniciar} erroresServidor={sim.erroresCampos} enCurso={sim.id != null} cargando={sim.cargando} />
       </aside>
       <main>
         {e ? (

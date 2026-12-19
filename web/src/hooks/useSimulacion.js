@@ -6,6 +6,7 @@ export function useSimulacion() {
   const [estado, setEstado] = useState(null)
   const [cargando, setCargando] = useState(false)
   const [error, setError] = useState(null)
+  const [erroresCampos, setErroresCampos] = useState(null)   // 422 del backend, por campo
   const [reproduciendo, setReproduciendo] = useState(false)
   const [velocidad, setVelocidad] = useState(500)
   const [porTimer, setPorTimer] = useState(false)   // plan B: el WebSocket falló y se reproduce llamando a paso
@@ -16,10 +17,12 @@ export function useSimulacion() {
   async function ejecutar(accion) {
     setCargando(true)
     setError(null)
+    setErroresCampos(null)
     try {
       await accion()
     } catch (e) {
       setError(e.message)
+      setErroresCampos(e.campos ?? null)
     } finally {
       setCargando(false)
     }
@@ -45,10 +48,9 @@ export function useSimulacion() {
     setError(null)
   }
 
-  // config puede ser un objeto o una promesa de uno (por ejemplo, el de /ejemplos)
   const iniciar = (config) => ejecutar(async () => {
     reiniciar()
-    const creada = await api.crear(await config)
+    const creada = await api.crear(config)
     idRef.current = creada.id
     setId(creada.id)
     setEstado(creada.estado)
@@ -126,7 +128,7 @@ export function useSimulacion() {
   }, [])   // sin dependencias: soltar solo usa refs
 
   return {
-    id, estado, cargando, error, reproduciendo, velocidad, cambiarVelocidad,
+    id, estado, cargando, error, erroresCampos, reproduciendo, velocidad, cambiarVelocidad,
     iniciar, paso, correr, reiniciar, reproducir, pausar,
   }
 }
